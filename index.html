@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FoodSpace IQ Planner</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/lucide-react@latest/dist/umd/lucide-react.js"></script>
+<style>
+  body { margin: 0; background: #f8fafc; }
+  @media print { .print\:hidden { display: none !important; } }
+</style>
+</head>
+<body>
+<div id="root"><div style="font-family:Arial;padding:24px;color:#334155">Loading FoodSpace IQ Planner...</div></div>
+<script>
+window.addEventListener('error', function(e){
+  var root=document.getElementById('root');
+  if(root){root.innerHTML='<div style="font-family:Arial;padding:24px;color:#991b1b"><h2>App loading error</h2><p>'+String(e.message||e.error)+'</p><p>Please use the updated file, or make sure internet/CDN access is available if using the CDN version.</p></div>';}
+});
+</script>
+<script>
+const { useState, useMemo, useEffect } = React;
+const _lucide = window.LucideReact || window.lucideReact || window.lucide || {};
+const IconFallback = (props) => React.createElement('span', {className: props && props.className ? props.className : '', style: {display:'inline-block', width:'1em', height:'1em', lineHeight:'1em'}}, '□');
+const Calculator = _lucide.Calculator || IconFallback;
+const Utensils = _lucide.Utensils || IconFallback;
+const ChefHat = _lucide.ChefHat || IconFallback;
+const Calendar = _lucide.Calendar || IconFallback;
+const Users = _lucide.Users || IconFallback;
+const Layers = _lucide.Layers || IconFallback;
+const Settings = _lucide.Settings || IconFallback;
+const Printer = _lucide.Printer || IconFallback;
+const Copy = _lucide.Copy || IconFallback;
+const Info = _lucide.Info || IconFallback;
+const HelpCircle = _lucide.HelpCircle || IconFallback;
+const Sparkles = _lucide.Sparkles || IconFallback;
+const ArrowRight = _lucide.ArrowRight || IconFallback;
+const TrendingUp = _lucide.TrendingUp || IconFallback;
+const Maximize2 = _lucide.Maximize2 || IconFallback;
+const FileText = _lucide.FileText || IconFallback;
+const CheckCircle = _lucide.CheckCircle || IconFallback;
+const AlertTriangle = _lucide.AlertTriangle || IconFallback;
+const FileSpreadsheet = _lucide.FileSpreadsheet || IconFallback;
+const Award = _lucide.Award || IconFallback;
+const Compass = _lucide.Compass || IconFallback;
+const Shuffle = _lucide.Shuffle || IconFallback;
+const Grid = _lucide.Grid || IconFallback;
+const ClipboardList = _lucide.ClipboardList || IconFallback;
+const RotateCcw = _lucide.RotateCcw || IconFallback;
+// Industry preset templates for different food service categories
+const PRESETS = [
+    {
+        name: 'Standard Café',
+        description: 'Medium turnover, balanced kitchen & comfortable dining layout.',
+        shcDivisor: 3,
+        sqftPerSeat: 35,
+        fohPercent: 60,
+        foodSupport: 5,
+        icon: Utensils
+    },
+    {
+        name: 'Fine Dining Restaurant',
+        description: 'Lower turnover, spacious dining area, comprehensive prep kitchen.',
+        shcDivisor: 2.5,
+        sqftPerSeat: 45,
+        fohPercent: 50,
+        foodSupport: 8,
+        icon: Sparkles
+    },
+    {
+        name: 'Quick Service Restaurant (QSR)',
+        description: 'High turnover, compact seating, high-efficiency kitchen layout.',
+        shcDivisor: 4,
+        sqftPerSeat: 25,
+        fohPercent: 65,
+        foodSupport: 3,
+        icon: TrendingUp
+    },
+    {
+        name: 'Banquets & Event Hall',
+        description: 'Mass seating density supported by holding kitchens & satellite prep.',
+        shcDivisor: 1.5,
+        sqftPerSeat: 20,
+        fohPercent: 75,
+        foodSupport: 6,
+        icon: Calendar
+    }
+];
+// Sub-Zone definitions based on user's image_07683a.png with default percentages and categorization
+const DEFAULT_KITCHEN_SPLITS = {
+    chefsOffice: { name: "Chefs Office", pct: 3, color: "bg-amber-100 text-amber-800 border-amber-200", category: "Admin & Logistics" },
+    goodsIn: { name: "Goods In", pct: 3, color: "bg-orange-100 text-orange-800 border-orange-200", category: "Admin & Logistics" },
+    dryStore: { name: "Dry Store", pct: 8, color: "bg-blue-100 text-blue-800 border-blue-200", category: "Storage & Cold Chain" },
+    walkInCold: { name: "Walk In Cold Storage", pct: 10, color: "bg-sky-100 text-sky-800 border-sky-200", category: "Storage & Cold Chain" },
+    chemicalStore: { name: "Chemical Store", pct: 3, color: "bg-slate-100 text-slate-800 border-slate-200", category: "Support Facilities" },
+    wasteStore: { name: "Waste Store", pct: 3, color: "bg-rose-100 text-rose-800 border-rose-200", category: "Support Facilities" },
+    generalPrep: { name: "General Preparation", pct: 10, color: "bg-emerald-100 text-emerald-800 border-emerald-200", category: "Preparation Core" },
+    highRiskPrep: { name: "High Risk Preparation", pct: 10, color: "bg-teal-100 text-teal-800 border-teal-200", category: "Preparation Core" },
+    cookingFinishing: { name: "Cooking/Finishing", pct: 20, color: "bg-red-100 text-red-800 border-red-200", category: "Thermal Production" },
+    panWash: { name: "Pan Wash", pct: 10, color: "bg-indigo-100 text-indigo-800 border-indigo-200", category: "Sanitation Suite" },
+    crockeryWash: { name: "Crockery Wash", pct: 20, color: "bg-purple-100 text-purple-800 border-purple-200", category: "Sanitation Suite" }
+};
+function App() {
+    // ---- State Definitions ----
+    const [shc, setShc] = useState(820);
+    const [shcDivisor, setShcDivisor] = useState(3);
+    const [sqftPerSeat, setSqftPerSeat] = useState(35);
+    const [fohPercent, setFohPercent] = useState(60);
+    const [eventsPax, setEventsPax] = useState(150);
+    const [foodSupport, setFoodSupport] = useState(5);
+    const [enableEvents, setEnableEvents] = useState(false);
+    const [enableAdditionalBoh, setEnableAdditionalBoh] = useState(false);
+    const [additionalBohPercent, setAdditionalBohPercent] = useState(10);
+    const [additionalBohNote, setAdditionalBohNote] = useState('');
+    const [activePreset, setActivePreset] = useState('Standard Café');
+    const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'spreadsheet' | 'bohBreakdown' | 'report'
+    const [tooltip, setTooltip] = useState(null);
+    const [copied, setCopied] = useState(false);
+    // New state parameters for BOH sub-allocations
+    const [bohAsKitchenPercent, setBohAsKitchenPercent] = useState(65); // Default 65% as Kitchen, 35% as Servery
+    const [kitchenSplits, setKitchenSplits] = useState(Object.keys(DEFAULT_KITCHEN_SPLITS).reduce((acc, key) => {
+        acc[key] = DEFAULT_KITCHEN_SPLITS[key].pct;
+        return acc;
+    }, {}));
+    // Conversion Constants
+    const SQFT_TO_SQM = 10.7639;
+    // ---- Handle Preset Applying ----
+    const applyPreset = (preset) => {
+        setActivePreset(preset.name);
+        setShcDivisor(preset.shcDivisor);
+        setSqftPerSeat(preset.sqftPerSeat);
+        setFohPercent(preset.fohPercent);
+        setFoodSupport(preset.foodSupport);
+    };
+    // ---- Core Calculations (with safe numeric defaults to prevent crashes during typing) ----
+    const calculatedValues = useMemo(() => {
+        const safeShc = Number(shc) || 0;
+        const safeEventsPax = Number(eventsPax) || 0;
+        // Cafe Seats 3 (SHC / divisor)
+        const seats = Math.round(safeShc / shcDivisor);
+        // Total Food Space Area (Sqft)
+        const totalFoodSpaceSqft = Math.round(seats * sqftPerSeat);
+        // Total Food Space Area (Sqm)
+        const totalFoodSpaceSqm = Math.round(totalFoodSpaceSqft / SQFT_TO_SQM);
+        // FOH & BOH Splits (Percentages)
+        const fohVal = Number(fohPercent) || 0;
+        const bohPercent = 100 - fohVal;
+        // FOH Area Calculations
+        const fohSqft = Math.round(totalFoodSpaceSqft * (fohVal / 100));
+        const fohSqm = Math.round(totalFoodSpaceSqm * (fohVal / 100));
+        // BOH Area Calculations
+        const bohSqft = Math.round(totalFoodSpaceSqft * (bohPercent / 100));
+        const bohSqm = Math.round(totalFoodSpaceSqm * (bohPercent / 100));
+        // Optional additional BOH allowance calculated on top of the base BOH area
+        const activeAdditionalBohPercent = enableAdditionalBoh ? (Number(additionalBohPercent) || 0) : 0;
+        const additionalBohSqft = Math.round(bohSqft * (activeAdditionalBohPercent / 100));
+        const additionalBohSqm = Math.round(bohSqm * (activeAdditionalBohPercent / 100));
+        // Events Calculations
+        const activeEventsPax = enableEvents ? safeEventsPax : 0;
+        const totalEventsFoodSpaceSqft = Math.round(activeEventsPax * foodSupport);
+        const totalEventsFoodSpaceSqm = Math.round(totalEventsFoodSpaceSqft / SQFT_TO_SQM);
+        // Totals with Events Support
+        const totalBohPlusEventsSqm = bohSqm + additionalBohSqm + totalEventsFoodSpaceSqm;
+        const totalBohPlusEventsSqft = bohSqft + additionalBohSqft + totalEventsFoodSpaceSqft;
+        const totalFoodSpacePlusEventsSqm = totalFoodSpaceSqm + additionalBohSqm + totalEventsFoodSpaceSqm;
+        const totalFoodSpacePlusEventsSqft = totalFoodSpaceSqft + additionalBohSqft + totalEventsFoodSpaceSqft;
+        return {
+            seats,
+            totalFoodSpaceSqft,
+            totalFoodSpaceSqm,
+            fohPercent: fohVal,
+            bohPercent,
+            fohSqft,
+            fohSqm,
+            bohSqft,
+            bohSqm,
+            additionalBohPercent: activeAdditionalBohPercent,
+            additionalBohSqft,
+            additionalBohSqm,
+            eventsPax: activeEventsPax,
+            totalEventsFoodSpaceSqft,
+            totalEventsFoodSpaceSqm,
+            totalBohPlusEventsSqm,
+            totalBohPlusEventsSqft,
+            totalFoodSpacePlusEventsSqm,
+            totalFoodSpacePlusEventsSqft
+        };
+    }, [shc, shcDivisor, sqftPerSeat, fohPercent, eventsPax, foodSupport, enableEvents, enableAdditionalBoh, additionalBohPercent]);
+    // Check custom status/warnings based on calculated kitchen sizes
+    const analysisAdvisor = useMemo(() => {
+        const bohRatio = calculatedValues.bohPercent;
+        if (bohRatio < 25) {
+            return {
+                status: 'warning',
+                title: 'Micro Kitchen Warning',
+                text: 'BOH ratio is below 25%. This fits pre-packaged cafes or beverage-only service but might severely constrain standard hot food prep.',
+                color: 'text-amber-700 bg-amber-50 border-amber-200'
+            };
+        }
+        else if (bohRatio > 45) {
+            return {
+                status: 'info',
+                title: 'Production-Heavy Layout',
+                text: 'BOH ratio is over 45%. Perfect for complex menus, bakeries, or commissaries, but minimizes front-of-house seat yield.',
+                color: 'text-indigo-700 bg-indigo-50 border-indigo-200'
+            };
+        }
+        else {
+            return {
+                status: 'success',
+                title: 'Golden Standard Kitchen',
+                text: 'BOH split (30%-45%) is optimized. This balance matches standard restaurant codes for storage, sanitation, and kitchen line flow.',
+                color: 'text-emerald-700 bg-emerald-50 border-emerald-200'
+            };
+        }
+    }, [calculatedValues.bohPercent]);
+    // Derived Kitchen and Servery absolute calculations
+    const bohBreakdownTotals = useMemo(() => {
+        const safeKitchenPct = Number(bohAsKitchenPercent) || 0;
+        const safeServeryPct = 100 - safeKitchenPct;
+        // BOH breakdown now uses the committed BOH base: base BOH + additional BOH allowance + event support area.
+        const committedBohSqm = calculatedValues.totalBohPlusEventsSqm;
+        const committedBohSqft = calculatedValues.totalBohPlusEventsSqft;
+        const kitchenTotalSqm = (committedBohSqm * (safeKitchenPct / 100));
+        const serveryTotalSqm = (committedBohSqm * (safeServeryPct / 100));
+        const kitchenTotalSqft = (committedBohSqft * (safeKitchenPct / 100));
+        const serveryTotalSqft = (committedBohSqft * (safeServeryPct / 100));
+        // Kitchen Sub-zones individual allocation calculated sizes
+        const subZones = Object.keys(DEFAULT_KITCHEN_SPLITS).reduce((acc, key) => {
+            const userPct = Number(kitchenSplits[key]) || 0;
+            const computedSqm = (kitchenTotalSqm * (userPct / 100));
+            const computedSqft = (kitchenTotalSqft * (userPct / 100));
+            acc[key] = {
+                name: DEFAULT_KITCHEN_SPLITS[key].name,
+                pct: userPct,
+                sqm: computedSqm,
+                sqft: computedSqft,
+                color: DEFAULT_KITCHEN_SPLITS[key].color,
+                category: DEFAULT_KITCHEN_SPLITS[key].category
+            };
+            return acc;
+        }, {});
+        const totalKitchenPercentage = Object.values(kitchenSplits).reduce((sum, val) => sum + (Number(val) || 0), 0);
+        return {
+            kitchenPercent: safeKitchenPct,
+            serveryPercent: safeServeryPct,
+            kitchenTotalSqm,
+            serveryTotalSqm,
+            kitchenTotalSqft,
+            serveryTotalSqft,
+            subZones,
+            totalKitchenPercentage,
+            committedBohSqm,
+            committedBohSqft
+        };
+    }, [calculatedValues.totalBohPlusEventsSqm, calculatedValues.totalBohPlusEventsSqft, bohAsKitchenPercent, kitchenSplits]);
+    // Handlers for adjusting sub-zone splits
+    const handleSplitChange = (key, value) => {
+        const val = value === '' ? '' : Math.max(0, Math.min(100, parseInt(value, 10) || 0));
+        setKitchenSplits(prev => ({
+            ...prev,
+            [key]: val
+        }));
+    };
+    // Quick Action: Scale & Normalize to 100%
+    const autoBalanceSplits = () => {
+        const rawSum = Object.values(kitchenSplits).reduce((sum, val) => sum + (Number(val) || 0), 0);
+        if (rawSum === 0)
+            return;
+        const scaleFactor = 100 / rawSum;
+        const balanced = Object.keys(kitchenSplits).reduce((acc, key) => {
+            acc[key] = Math.round((kitchenSplits[key] * scaleFactor) * 10) / 10;
+            return acc;
+        }, {});
+        // Minor adjustment to guarantee mathematical sum of 100
+        const finalSum = Object.values(balanced).reduce((sum, val) => sum + val, 0);
+        if (finalSum !== 100) {
+            const diff = parseFloat((100 - finalSum).toFixed(1));
+            balanced['cookingFinishing'] = parseFloat((balanced['cookingFinishing'] + diff).toFixed(1));
+        }
+        setKitchenSplits(balanced);
+    };
+    // Quick Action: Reset to image references (image_07683a.png)
+    const resetToImageDefaults = () => {
+        setBohAsKitchenPercent(65);
+        setKitchenSplits(Object.keys(DEFAULT_KITCHEN_SPLITS).reduce((acc, key) => {
+            acc[key] = DEFAULT_KITCHEN_SPLITS[key].pct;
+            return acc;
+        }, {}));
+    };
+    // Copy to Clipboard (Fallback compatible)
+    const handleCopyToClipboard = () => {
+        const subZonesSummaryText = Object.values(bohBreakdownTotals.subZones)
+            .map(z => ` - ${z.name}: ${z.pct}% (${z.sqm.toFixed(2)} m² / ${z.sqft.toFixed(0)} sqft)`)
+            .join("\n");
+        const dataString = `
+FOOD SPACE DESIGN SUMMARY REPORT
+=====================================
+Preset Template: ${activePreset}
+Seated Head Count (SHC): ${shc}
+Assigned Seat Yield: ${calculatedValues.seats} seats
+Unit Metric Allocation: ${sqftPerSeat} Sqft/seat
+
+SPACE ALLOCATIONS
+-------------------------------------
+Total Dining Food Space: ${calculatedValues.totalFoodSpaceSqm} Sqm (${calculatedValues.totalFoodSpaceSqft} Sqft)
+Front of House (FOH) Size: ${calculatedValues.fohSqm} Sqm (${calculatedValues.fohSqft} Sqft) [${calculatedValues.fohPercent}%]
+Back of House (BOH) Size: ${calculatedValues.bohSqm} Sqm (${calculatedValues.bohSqft} Sqft) [${calculatedValues.bohPercent}%]
+Additional BOH Allowance: ${enableAdditionalBoh ? calculatedValues.additionalBohPercent + '%' : 'Disabled'} (${calculatedValues.additionalBohSqm} Sqm / ${calculatedValues.additionalBohSqft} Sqft)
+Additional BOH Note / Justification: ${additionalBohNote ? additionalBohNote : 'N/A'}
+
+BOH SUB-ALLOCATION BREAKDOWN
+-------------------------------------
+Calculation Basis: Total committed BOH = Base BOH + Additional BOH + Events Support (${bohBreakdownTotals.committedBohSqm} Sqm / ${bohBreakdownTotals.committedBohSqft} Sqft)
+% BOH as Kitchen (Production): ${bohBreakdownTotals.kitchenPercent}% (${bohBreakdownTotals.kitchenTotalSqm.toFixed(2)} m²)
+% BOH as Servery (Presentation): ${bohBreakdownTotals.serveryPercent}% (${bohBreakdownTotals.serveryTotalSqm.toFixed(2)} m²)
+
+KITCHEN SUB-ZONE ANALYSIS (Total: ${bohBreakdownTotals.totalKitchenPercentage}%)
+-------------------------------------
+${subZonesSummaryText}
+
+EVENTS & EXTRA SUPPORT (Status: ${enableEvents ? 'Enabled' : 'Disabled'})
+-------------------------------------
+Events Capacity: ${calculatedValues.eventsPax} Pax (Support Factor: ${foodSupport} Sqft/pax)
+Total Events Space: ${calculatedValues.totalEventsFoodSpaceSqm} Sqm (${calculatedValues.totalEventsFoodSpaceSqft} Sqft)
+
+GRAND TOTAL ALLOCATIONS
+-------------------------------------
+Total BOH + Additional BOH + Events Support: ${calculatedValues.totalBohPlusEventsSqm} Sqm
+Grand Total Food Space + Events: ${calculatedValues.totalFoodSpacePlusEventsSqm} Sqm (${calculatedValues.totalFoodSpacePlusEventsSqft} Sqft)
+    `;
+        const el = document.createElement('textarea');
+        el.value = dataString;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    };
+    return (React.createElement("div", { className: "min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans antialiased" },
+        React.createElement("div", { className: "absolute top-0 left-0 right-0 h-[220px] bg-gradient-to-b from-indigo-50 via-transparent to-transparent pointer-events-none print:hidden" }),
+        React.createElement("div", { className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1 flex flex-col relative z-10" },
+            React.createElement("header", { className: "flex flex-col gap-5 mb-8 pb-6 border-b border-slate-200 print:hidden" },
+                React.createElement("div", { className: "w-full" },
+                    React.createElement("div", { className: "flex items-center gap-2 mb-1" },
+                        React.createElement("span", { className: "p-1.5 bg-indigo-100 text-indigo-600 rounded-md" },
+                            React.createElement(Calculator, { className: "h-6 w-6" })),
+                        React.createElement("h1", { className: "text-2xl font-bold tracking-tight text-slate-900" }, "FoodSpace IQ"),
+                        React.createElement("span", { className: "px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-full" }, "Interactive Planner")),
+                    React.createElement("p", { className: "text-sm text-slate-500" }, "Commercial space planning engine for FOH & BOH catering allocations based on seated metrics.")),
+                React.createElement("div", { className: "grid grid-cols-2 lg:grid-cols-4 gap-1.5 bg-white/95 p-1.5 rounded-2xl border border-slate-200 w-full shadow-sm" },
+                    React.createElement("button", { onClick: () => setActiveTab('dashboard'), className: `flex items-center justify-center gap-2 px-3 sm:px-4 py-3 text-sm sm:text-base font-semibold rounded-xl transition-all whitespace-nowrap ${activeTab === 'dashboard'
+                            ? 'bg-white text-indigo-600 shadow-sm border border-slate-200/50'
+                            : 'text-slate-500 hover:text-slate-800'}` },
+                        React.createElement(Layers, { className: "h-5 w-5" }),
+                        "Interactive Dashboard"),
+                    React.createElement("button", { onClick: () => setActiveTab('bohBreakdown'), className: `flex items-center justify-center gap-2 px-3 sm:px-4 py-3 text-sm sm:text-base font-semibold rounded-xl transition-all whitespace-nowrap ${activeTab === 'bohBreakdown'
+                            ? 'bg-white text-indigo-600 shadow-sm border border-slate-200/50'
+                            : 'text-slate-500 hover:text-slate-800'}` },
+                        React.createElement(ChefHat, { className: "h-5 w-5 animate-pulse" }),
+                        "BOH Breakdown"),
+                    React.createElement("button", { onClick: () => setActiveTab('spreadsheet'), className: `flex items-center justify-center gap-2 px-3 sm:px-4 py-3 text-sm sm:text-base font-semibold rounded-xl transition-all whitespace-nowrap ${activeTab === 'spreadsheet'
+                            ? 'bg-white text-indigo-600 shadow-sm border border-slate-200/50'
+                            : 'text-slate-500 hover:text-slate-800'}` },
+                        React.createElement(FileText, { className: "h-5 w-5" }),
+                        "Formulas & Ledger"),
+                    React.createElement("button", { onClick: () => setActiveTab('report'), className: `flex items-center justify-center gap-2 px-3 sm:px-4 py-3 text-sm sm:text-base font-semibold rounded-xl transition-all whitespace-nowrap ${activeTab === 'report'
+                            ? 'bg-white text-indigo-600 shadow-sm border border-slate-200/50'
+                            : 'text-slate-500 hover:text-slate-800'}` },
+                        React.createElement(Printer, { className: "h-5 w-5" }),
+                        "Export Brief"))),
+            React.createElement("section", { className: "mb-5 print:hidden" },
+                React.createElement("div", { className: "flex items-center gap-2 mb-3" },
+                    React.createElement(Sparkles, { className: "h-4 w-4 text-indigo-500" }),
+                    React.createElement("h2", { className: "text-xs font-semibold tracking-wider uppercase text-slate-500" }, "Apply Planning Template Preset")),
+                React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" }, PRESETS.map((preset) => {
+                    const PresetIcon = preset.icon;
+                    const isSelected = activePreset === preset.name;
+                    return (React.createElement("button", { key: preset.name, onClick: () => applyPreset(preset), className: `relative p-3 rounded-xl text-left border transition-all duration-200 flex flex-col justify-between ${isSelected
+                            ? 'bg-white border-indigo-600 shadow-md shadow-indigo-100 ring-1 ring-indigo-500/20 text-slate-900'
+                            : 'bg-white border-slate-200 hover:bg-slate-50/50 hover:border-slate-300 text-slate-700'}` },
+                        React.createElement("div", { className: "flex items-center justify-between mb-2" },
+                            React.createElement("span", { className: `p-2 rounded-lg ${isSelected ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100 text-slate-400'}` },
+                                React.createElement(PresetIcon, { className: "h-4 w-4" })),
+                            isSelected && (React.createElement("span", { className: "w-2 h-2 rounded-full bg-indigo-500 animate-pulse" }))),
+                        React.createElement("div", null,
+                            React.createElement("h3", { className: `font-semibold text-sm ${isSelected ? 'text-slate-900' : 'text-slate-800'}` }, preset.name),
+                            React.createElement("p", { className: "text-[11px] text-slate-500 mt-1 leading-snug" }, preset.description))));
+                }))),
+            activeTab === 'dashboard' && (React.createElement("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" },
+                React.createElement("div", { className: "lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col gap-6" },
+                    React.createElement("div", { className: "flex items-center justify-between pb-3 border-b border-slate-100" },
+                        React.createElement("div", { className: "flex items-center gap-2" },
+                            React.createElement(Settings, { className: "h-5 w-5 text-indigo-500" }),
+                            React.createElement("h3", { className: "font-bold text-slate-800 text-base" }, "Space Sizing Rules")),
+                        React.createElement("span", { className: "text-xs text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-md font-semibold" }, "Custom Mode")),
+                    React.createElement("div", { className: "space-y-2" },
+                        React.createElement("div", { className: "flex justify-between items-center" },
+                            React.createElement("label", { className: "text-sm font-medium text-slate-700 flex items-center gap-1.5" },
+                                "Seated Head Count (SHC)",
+                                React.createElement(Info, { className: "h-3.5 w-3.5 text-slate-400 hover:text-slate-600 cursor-help", onMouseEnter: () => setTooltip('shc'), onMouseLeave: () => setTooltip(null) })),
+                            React.createElement("div", { className: "flex items-center gap-1 bg-indigo-50 hover:bg-indigo-100/70 focus-within:ring-2 focus-within:ring-indigo-500/30 border border-indigo-100 rounded-md px-2 py-0.5 transition-all" },
+                                React.createElement("input", { type: "number", value: shc, onChange: (e) => {
+                                        const val = e.target.value === '' ? '' : parseInt(e.target.value, 10);
+                                        setShc(val);
+                                        setActivePreset('Custom Layout');
+                                    }, onBlur: () => {
+                                        if (shc === '' || shc < 1)
+                                            setShc(50);
+                                    }, className: "w-16 bg-transparent text-right font-mono font-bold text-indigo-600 focus:outline-none text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" }),
+                                React.createElement("span", { className: "text-xs font-semibold text-indigo-500 font-sans select-none" }, "pax"))),
+                        tooltip === 'shc' && (React.createElement("div", { className: "text-xs bg-slate-800 p-2.5 rounded-lg text-slate-100 leading-relaxed border border-slate-700 shadow-md" }, "The total theoretical number of dining/visiting patrons targeted for the building occupancy. You can type any number directly!")),
+                        React.createElement("input", { type: "range", min: "50", max: "3000", step: "10", value: shc || 0, onChange: (e) => {
+                                setShc(Number(e.target.value));
+                                setActivePreset('Custom Layout');
+                            }, className: "w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-indigo-600" }),
+                        React.createElement("div", { className: "flex justify-between text-[11px] text-slate-400 font-mono" },
+                            React.createElement("span", null, "50 pax"),
+                            React.createElement("span", null, "1,500 pax"),
+                            React.createElement("span", null, "3,000 pax"))),
+                    React.createElement("div", { className: "space-y-2" },
+                        React.createElement("div", { className: "flex justify-between items-center" },
+                            React.createElement("label", { className: "text-sm font-medium text-slate-700 flex items-center gap-1.5" },
+                                "SHC Seat Factor (Divisor)",
+                                React.createElement(Info, { className: "h-3.5 w-3.5 text-slate-400 hover:text-slate-600 cursor-help", onMouseEnter: () => setTooltip('divisor'), onMouseLeave: () => setTooltip(null) })),
+                            React.createElement("span", { className: "text-sm font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full" },
+                                "\u00F7 ",
+                                shcDivisor)),
+                        tooltip === 'divisor' && (React.createElement("div", { className: "text-xs bg-slate-800 p-2.5 rounded-lg text-slate-100 leading-relaxed border border-slate-700 shadow-md" }, "The occupancy factor (turnover factor or seating multiplier) used to calculate actual restaurant seat footprint from total SHC. (e.g. 820 SHC / 3 = 273 Seats).")),
+                        React.createElement("input", { type: "range", min: "1", max: "10", step: "0.5", value: shcDivisor, onChange: (e) => {
+                                setShcDivisor(Number(e.target.value));
+                                setActivePreset('Custom Layout');
+                            }, className: "w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-emerald-500" }),
+                        React.createElement("div", { className: "flex justify-between text-[11px] text-slate-400 font-mono" },
+                            React.createElement("span", null, "1 (Direct Seats)"),
+                            React.createElement("span", null, "5 (High Turn)"),
+                            React.createElement("span", null, "10 (Ultra High Turn)")),
+                        React.createElement("div", { className: "bg-slate-50 p-3 rounded-xl flex items-center justify-between text-sm border border-slate-200/60" },
+                            React.createElement("span", { className: "text-slate-600 flex items-center gap-2" },
+                                React.createElement(Users, { className: "h-4 w-4 text-emerald-500" }),
+                                "Determined Cafe Seats:"),
+                            React.createElement("span", { className: "font-bold text-slate-900 text-base" },
+                                calculatedValues.seats,
+                                " Seats"))),
+                    React.createElement("div", { className: "space-y-2" },
+                        React.createElement("div", { className: "flex justify-between items-center" },
+                            React.createElement("label", { className: "text-sm font-medium text-slate-700 flex items-center gap-1.5" },
+                                "Food Space Density",
+                                React.createElement(Info, { className: "h-3.5 w-3.5 text-slate-400 hover:text-slate-600 cursor-help", onMouseEnter: () => setTooltip('density'), onMouseLeave: () => setTooltip(null) })),
+                            React.createElement("span", { className: "text-sm font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full" },
+                                sqftPerSeat,
+                                " Sqft / Seat")),
+                        tooltip === 'density' && (React.createElement("div", { className: "text-xs bg-slate-800 p-2.5 rounded-lg text-slate-100 leading-relaxed border border-slate-700 shadow-md" }, "The complete allocated space multiplier (covers dining, ordering corridors, kitchen, and refrigeration) per single physical seat.")),
+                        React.createElement("input", { type: "range", min: "10", max: "100", step: "1", value: sqftPerSeat, onChange: (e) => {
+                                setSqftPerSeat(Number(e.target.value));
+                                setActivePreset('Custom Layout');
+                            }, className: "w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-amber-500" }),
+                        React.createElement("div", { className: "flex justify-between text-[11px] text-slate-400 font-mono" },
+                            React.createElement("span", null, "10 (Tight)"),
+                            React.createElement("span", null, "55 (Generous)"),
+                            React.createElement("span", null, "100 (Fine Dining)"))),
+                    React.createElement("div", { className: "space-y-2" },
+                        React.createElement("div", { className: "flex justify-between items-center" },
+                            React.createElement("label", { className: "text-sm font-medium text-slate-700 flex items-center gap-1.5" },
+                                "FOH vs BOH Allocation Split",
+                                React.createElement(Info, { className: "h-3.5 w-3.5 text-slate-400 hover:text-slate-600 cursor-help", onMouseEnter: () => setTooltip('split'), onMouseLeave: () => setTooltip(null) })),
+                            React.createElement("div", { className: "text-xs font-semibold flex gap-2 font-mono" },
+                                React.createElement("span", { className: "text-cyan-700 bg-cyan-50 px-1.5 py-0.5 rounded border border-cyan-200" },
+                                    "FOH ",
+                                    fohPercent,
+                                    "%"),
+                                React.createElement("span", { className: "text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200" },
+                                    "BOH ",
+                                    100 - fohPercent,
+                                    "%"))),
+                        tooltip === 'split' && (React.createElement("div", { className: "text-xs bg-slate-800 p-2.5 rounded-lg text-slate-100 leading-relaxed border border-slate-700 shadow-md" }, "Front-Of-House (FOH) covers customer dining tables, cashiers, entry queues. Back-Of-House (BOH) includes kitchen prep, ware-washing, dry storage, walk-in coolers.")),
+                        React.createElement("input", { type: "range", min: "10", max: "90", step: "5", value: fohPercent, onChange: (e) => {
+                                setFohPercent(Number(e.target.value));
+                                setActivePreset('Custom Layout');
+                            }, className: "w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-cyan-500" }),
+                        React.createElement("div", { className: "flex justify-between text-[11px] text-slate-400 font-mono" },
+                            React.createElement("span", null, "10% FOH"),
+                            React.createElement("span", null, "50% Split"),
+                            React.createElement("span", null, "90% FOH"))),
+                    React.createElement("div", { className: "border-t border-slate-100 pt-4 mt-2" },
+                        React.createElement("div", { className: "flex items-center justify-between mb-4" },
+                            React.createElement("div", { className: "flex items-center gap-2" },
+                                React.createElement(ChefHat, { className: "h-4 w-4 text-indigo-500" }),
+                                React.createElement("div", null,
+                                    React.createElement("span", { className: "text-sm font-medium text-slate-800 block" }, "Additional BOH Area"),
+                                    React.createElement("span", { className: "text-xs text-slate-500" }, "Add percentage on top of calculated BOH"))),
+                            React.createElement("button", { onClick: () => setEnableAdditionalBoh(!enableAdditionalBoh), className: `relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${enableAdditionalBoh ? 'bg-indigo-600' : 'bg-slate-200'}` },
+                                React.createElement("span", { className: `inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${enableAdditionalBoh ? 'translate-x-6' : 'translate-x-1'}` }))),
+                        enableAdditionalBoh && (React.createElement("div", { className: "space-y-2 bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 animate-fadeIn" },
+                            React.createElement("div", { className: "flex justify-between items-center" },
+                                React.createElement("span", { className: "text-xs font-medium text-slate-600" }, "Additional BOH Percentage"),
+                                React.createElement("div", { className: "flex items-center gap-1 bg-white border border-indigo-100 rounded-md px-2 py-0.5" },
+                                    React.createElement("input", { type: "number", value: additionalBohPercent, onChange: (e) => setAdditionalBohPercent(e.target.value === '' ? '' : Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0))), onBlur: () => { if (additionalBohPercent === '' || additionalBohPercent < 0) setAdditionalBohPercent(0); }, className: "w-12 bg-transparent text-right font-mono font-bold text-indigo-600 focus:outline-none text-xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" }),
+                                    React.createElement("span", { className: "text-[10px] font-semibold text-indigo-500 font-sans select-none" }, "%"))),
+                            React.createElement("input", { type: "range", min: "0", max: "100", step: "5", value: additionalBohPercent || 0, onChange: (e) => setAdditionalBohPercent(Number(e.target.value)), className: "w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" }),
+                            React.createElement("div", { className: "flex justify-between text-[11px] text-indigo-500 font-mono" },
+                                React.createElement("span", null, "0%"),
+                                React.createElement("span", null, "+", calculatedValues.additionalBohSqm, " m² / ", calculatedValues.additionalBohSqft.toLocaleString(), " sq ft"),
+                                React.createElement("span", null, "100%")),
+                            React.createElement("div", { className: "pt-3 mt-2 border-t border-indigo-100" },
+                                React.createElement("label", { className: "block text-xs font-semibold text-slate-700 mb-1.5" }, "Reason / Justification Note"),
+                                React.createElement("textarea", { value: additionalBohNote, onChange: (e) => setAdditionalBohNote(e.target.value), placeholder: "Example: Added 10% BOH allowance for future menu growth, larger dry storage, MEP constraints, dishwash staging, or operational buffer.", rows: 3, className: "w-full rounded-lg border border-indigo-100 bg-white px-3 py-2 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none" }))))),
+                    React.createElement("div", { className: "border-t border-slate-100 pt-4 mt-2" },
+                        React.createElement("div", { className: "flex items-center justify-between mb-4" },
+                            React.createElement("div", { className: "flex items-center gap-2" },
+                                React.createElement(Calendar, { className: "h-4 w-4 text-indigo-500" }),
+                                React.createElement("div", null,
+                                    React.createElement("span", { className: "text-sm font-medium text-slate-800 block" }, "Event Banqueting Module"),
+                                    React.createElement("span", { className: "text-xs text-slate-500" }, "Add supplemental banquet prep areas"))),
+                            React.createElement("button", { onClick: () => setEnableEvents(!enableEvents), className: `relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${enableEvents ? 'bg-indigo-600' : 'bg-slate-200'}` },
+                                React.createElement("span", { className: `inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${enableEvents ? 'translate-x-6' : 'translate-x-1'}` }))),
+                        enableEvents && (React.createElement("div", { className: "space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-200/60 animate-fadeIn" },
+                            React.createElement("div", { className: "space-y-2" },
+                                React.createElement("div", { className: "flex justify-between items-center" },
+                                    React.createElement("span", { className: "text-xs font-medium text-slate-600" }, "Events Max Occupancy (Pax)"),
+                                    React.createElement("div", { className: "flex items-center gap-1 bg-indigo-50 hover:bg-indigo-100/70 focus-within:ring-2 focus-within:ring-indigo-500/30 border border-indigo-100 rounded-md px-2 py-0.5 transition-all" },
+                                        React.createElement("input", { type: "number", value: eventsPax, onChange: (e) => {
+                                                const val = e.target.value === '' ? '' : parseInt(e.target.value, 10);
+                                                setEventsPax(val);
+                                            }, onBlur: () => {
+                                                if (eventsPax === '' || eventsPax < 0)
+                                                    setEventsPax(0);
+                                            }, className: "w-12 bg-transparent text-right font-mono font-bold text-indigo-600 focus:outline-none text-xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" }),
+                                        React.createElement("span", { className: "text-[10px] font-semibold text-indigo-500 font-sans select-none" }, "pax"))),
+                                React.createElement("input", { type: "range", min: "20", max: "800", step: "10", value: eventsPax || 0, onChange: (e) => setEventsPax(Number(e.target.value)), className: "w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" })),
+                            React.createElement("div", { className: "space-y-2" },
+                                React.createElement("div", { className: "flex justify-between items-center" },
+                                    React.createElement("span", { className: "text-xs font-medium text-slate-600" }, "Prep Support Density"),
+                                    React.createElement("span", { className: "text-xs font-bold text-indigo-600 font-mono" },
+                                        foodSupport,
+                                        " Sqft/pax")),
+                                React.createElement("input", { type: "range", min: "2", max: "15", step: "1", value: foodSupport, onChange: (e) => setFoodSupport(Number(e.target.value)), className: "w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" })))))),
+                React.createElement("div", { className: "lg:col-span-7 space-y-6" },
+                    React.createElement("div", { className: "bg-white border border-slate-200 rounded-2xl p-6 shadow-sm" },
+                        React.createElement("div", { className: "flex items-center justify-between mb-4" },
+                            React.createElement("h3", { className: "font-bold text-slate-800 text-base flex items-center gap-2" },
+                                React.createElement(Maximize2, { className: "h-5 w-5 text-indigo-500" }),
+                                "Dynamic Blueprint Space Map"),
+                            React.createElement("span", { className: "text-xs text-slate-500 font-mono bg-slate-50 px-2.5 py-1 rounded border border-slate-100" }, "Scale Dynamic to Split")),
+                        React.createElement("div", { className: "w-full bg-slate-50 rounded-xl p-4 border border-slate-200 relative overflow-hidden" },
+                            React.createElement("div", { className: "absolute inset-0 grid grid-cols-12 grid-rows-6 opacity-30 pointer-events-none" }, Array.from({ length: 72 }).map((_, i) => (React.createElement("div", { key: i, className: "border border-indigo-50/80" })))),
+                            React.createElement("div", { className: "relative h-64 w-full flex flex-col justify-between z-10" },
+                                React.createElement("div", { className: "flex justify-between text-[11px] text-slate-400 font-mono tracking-wide px-1" },
+                                    React.createElement("span", null, "WEST ELEVATION (BOH)"),
+                                    React.createElement("span", null, "EAST ELEVATION (FOH)")),
+                                React.createElement("div", { className: "flex-1 my-3 flex items-stretch gap-1 rounded-lg overflow-hidden border border-slate-200/80 bg-white p-1.5 min-h-[170px]" },
+                                    React.createElement("div", { className: "bg-gradient-to-br from-indigo-50 to-indigo-100/60 border border-indigo-200 rounded-l-md flex flex-col justify-between p-3 transition-all duration-500 ease-out relative group", style: { width: `${calculatedValues.bohPercent}%` } },
+                                        React.createElement("div", { className: "flex justify-between items-start" },
+                                            React.createElement("span", { className: "p-1.5 bg-indigo-200/50 text-indigo-700 rounded-md" },
+                                                React.createElement(ChefHat, { className: "h-4.5 w-4.5" })),
+                                            React.createElement("span", { className: "text-xs font-bold text-indigo-700 font-mono bg-white/95 border border-indigo-200 px-1.5 py-0.5 rounded" },
+                                                calculatedValues.bohPercent,
+                                                "%")),
+                                        React.createElement("div", null,
+                                            React.createElement("p", { className: "text-[10px] font-bold tracking-wider text-indigo-600 uppercase" }, "Back of House"),
+                                            React.createElement("p", { className: "text-xl font-extrabold text-indigo-900 font-mono mt-0.5" },
+                                                calculatedValues.bohSqm,
+                                                " m\u00B2"),
+                                            React.createElement("p", { className: "text-[10px] text-indigo-500 font-mono" },
+                                                "(",
+                                                calculatedValues.bohSqft.toLocaleString(),
+                                                " sq ft)"),
+                                            enableAdditionalBoh && React.createElement("div", { className: "mt-2 rounded-md border border-indigo-300 bg-white/85 px-2 py-1.5 shadow-sm" },
+                                                React.createElement("div", { className: "flex items-center justify-between gap-2" },
+                                                    React.createElement("span", { className: "text-[9px] font-bold uppercase tracking-wide text-indigo-700" }, "Additional BOH"),
+                                                    React.createElement("span", { className: "text-[10px] font-bold text-indigo-900 font-mono" }, "+", calculatedValues.additionalBohSqm, " m²")),
+                                                React.createElement("div", { className: "flex items-center justify-between gap-2 mt-0.5" },
+                                                    React.createElement("span", { className: "text-[9px] text-indigo-500 font-mono" }, calculatedValues.additionalBohPercent, "% on base BOH"),
+                                                    React.createElement("span", { className: "text-[9px] text-indigo-500 font-mono" }, "+", calculatedValues.additionalBohSqft.toLocaleString(), " sq ft")))),
+                                        React.createElement("div", { className: "absolute right-2 top-10 flex flex-col gap-1 opacity-20 group-hover:opacity-40 transition-opacity" },
+                                            React.createElement("div", { className: "w-8 h-4 border border-dashed border-indigo-400" }),
+                                            React.createElement("div", { className: "w-8 h-4 border border-dashed border-indigo-400" }),
+                                            React.createElement("div", { className: "w-8 h-8 rounded-full border border-dashed border-indigo-400 flex items-center justify-center text-[7px] text-indigo-600" }, "Preps"))),
+                                    React.createElement("div", { className: "w-0.5 bg-indigo-200 flex items-center justify-center relative" },
+                                        React.createElement("div", { className: "absolute h-6 w-6 rounded-full bg-white border border-indigo-300 flex items-center justify-center shadow-sm" },
+                                            React.createElement("span", { className: "text-[10px] text-indigo-500 font-bold" }, "||"))),
+                                    React.createElement("div", { className: "bg-gradient-to-br from-emerald-50 to-emerald-100/40 border border-emerald-200 rounded-r-md flex flex-col justify-between p-3 transition-all duration-500 ease-out relative group", style: { width: `${calculatedValues.fohPercent}%` } },
+                                        React.createElement("div", { className: "flex justify-between items-start" },
+                                            React.createElement("span", { className: "p-1.5 bg-emerald-100 text-emerald-700 rounded-md" },
+                                                React.createElement(Utensils, { className: "h-4.5 w-4.5" })),
+                                            React.createElement("span", { className: "text-xs font-bold text-emerald-700 font-mono bg-white/95 border border-emerald-200 px-1.5 py-0.5 rounded" },
+                                                calculatedValues.fohPercent,
+                                                "%")),
+                                        React.createElement("div", null,
+                                            React.createElement("p", { className: "text-[10px] font-bold tracking-wider text-emerald-600 uppercase" }, "Front of House"),
+                                            React.createElement("p", { className: "text-xl font-extrabold text-emerald-900 font-mono mt-0.5" },
+                                                calculatedValues.fohSqm,
+                                                " m\u00B2"),
+                                            React.createElement("p", { className: "text-[10px] text-emerald-500 font-mono" },
+                                                "(",
+                                                calculatedValues.fohSqft.toLocaleString(),
+                                                " sq ft)")),
+                                        React.createElement("div", { className: "absolute left-4 top-10 grid grid-cols-2 gap-2 opacity-35 group-hover:opacity-50 transition-opacity" },
+                                            React.createElement("div", { className: "w-5 h-5 rounded-full border border-dashed border-emerald-400 flex items-center justify-center text-[8px] text-emerald-600 font-semibold" }, "T1"),
+                                            React.createElement("div", { className: "w-5 h-5 rounded-full border border-dashed border-emerald-400 flex items-center justify-center text-[8px] text-emerald-600 font-semibold" }, "T2"),
+                                            React.createElement("div", { className: "w-5 h-5 rounded-full border border-dashed border-emerald-400 flex items-center justify-center text-[8px] text-emerald-600 font-semibold" }, "T3")))),
+                                false && (React.createElement("div", { className: "bg-gradient-to-r from-indigo-50 to-indigo-100/60 border border-indigo-200 rounded-lg p-3 flex justify-between items-center text-xs animate-slideUp" },
+                                    React.createElement("div", { className: "flex items-center gap-2" },
+                                        React.createElement("span", { className: "p-1 bg-indigo-200 text-indigo-800 rounded" },
+                                            React.createElement(ChefHat, { className: "h-4 w-4" })),
+                                        React.createElement("div", null,
+                                            React.createElement("span", { className: "font-semibold text-slate-800 block" }, "Additional BOH Allowance"),
+                                            React.createElement("span", { className: "text-[10px] text-slate-500 font-mono" }, calculatedValues.additionalBohPercent, "% on base BOH"))),
+                                    React.createElement("div", { className: "text-right font-mono" },
+                                        React.createElement("span", { className: "text-indigo-800 font-bold block" }, "+", calculatedValues.additionalBohSqm, " m²"),
+                                        React.createElement("span", { className: "text-[10px] text-slate-500" }, "+", calculatedValues.additionalBohSqft.toLocaleString(), " sq ft")))),
+                                enableEvents && (React.createElement("div", { className: "bg-gradient-to-r from-amber-50 to-amber-100/60 border border-amber-300 rounded-lg p-3 flex justify-between items-center text-xs animate-slideUp shadow-sm" },
+                                    React.createElement("div", { className: "flex items-center gap-2" },
+                                        React.createElement("span", { className: "p-1 bg-amber-200 text-amber-800 rounded" },
+                                            React.createElement(Calendar, { className: "h-4 w-4" })),
+                                        React.createElement("div", null,
+                                            React.createElement("span", { className: "font-semibold text-slate-800 block" }, "Events Support Area — below BOH/FOH"),
+                                            React.createElement("span", { className: "text-[10px] text-slate-500 font-mono" },
+                                                calculatedValues.eventsPax,
+                                                " Pax Capacity"))),
+                                    React.createElement("div", { className: "text-right font-mono" },
+                                        React.createElement("span", { className: "text-amber-800 font-bold block" },
+                                            "+",
+                                            calculatedValues.totalEventsFoodSpaceSqm,
+                                            " m\u00B2"),
+                                        React.createElement("span", { className: "text-[10px] text-slate-500" },
+                                            "+",
+                                            calculatedValues.totalEventsFoodSpaceSqft,
+                                            " sq ft"))))))),
+                    React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-4" },
+                        React.createElement("div", { className: "bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between shadow-sm" },
+                            React.createElement("span", { className: "text-xs text-slate-500 font-medium" }, "Core Space (Excl. Events)"),
+                            React.createElement("div", { className: "mt-2" },
+                                React.createElement("span", { className: "text-2xl font-extrabold text-slate-900 block font-mono" },
+                                    calculatedValues.totalFoodSpaceSqm,
+                                    " m\u00B2"),
+                                React.createElement("span", { className: "text-xs text-slate-500 font-mono" },
+                                    calculatedValues.totalFoodSpaceSqft.toLocaleString(),
+                                    " sq ft"))),
+                        React.createElement("div", { className: "bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between shadow-sm" },
+                            React.createElement("span", { className: "text-xs text-slate-500 font-medium" }, "BOH + Addl. BOH + Events Support"),
+                            React.createElement("div", { className: "mt-2" },
+                                React.createElement("span", { className: "text-2xl font-extrabold text-indigo-600 block font-mono" },
+                                    calculatedValues.totalBohPlusEventsSqm,
+                                    " m\u00B2"),
+                                React.createElement("span", { className: "text-xs text-slate-500 font-mono" },
+                                    calculatedValues.totalBohPlusEventsSqft.toLocaleString(),
+                                    " sq ft"))),
+                        React.createElement("div", { className: "bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex flex-col justify-between relative overflow-hidden shadow-sm" },
+                            React.createElement("div", { className: "absolute top-0 right-0 p-1 bg-emerald-100 text-emerald-800 rounded-bl-lg text-[9px] font-bold uppercase tracking-wider" }, "Grand Total"),
+                            React.createElement("span", { className: "text-xs text-emerald-800 font-medium" }, "Total Committed Space"),
+                            React.createElement("div", { className: "mt-2" },
+                                React.createElement("span", { className: "text-2xl font-extrabold text-emerald-700 block font-mono" },
+                                    calculatedValues.totalFoodSpacePlusEventsSqm,
+                                    " m\u00B2"),
+                                React.createElement("span", { className: "text-xs text-emerald-600 font-mono" },
+                                    calculatedValues.totalFoodSpacePlusEventsSqft.toLocaleString(),
+                                    " sq ft")))),
+                    React.createElement("div", { className: `p-4 rounded-xl border flex items-start gap-3 shadow-sm ${analysisAdvisor.color}` },
+                        React.createElement("div", { className: "p-1 rounded bg-white/50 mt-0.5" },
+                            analysisAdvisor.status === 'warning' && React.createElement(AlertTriangle, { className: "h-5 w-5 text-amber-600" }),
+                            analysisAdvisor.status === 'info' && React.createElement(Info, { className: "h-5 w-5 text-indigo-600" }),
+                            analysisAdvisor.status === 'success' && React.createElement(CheckCircle, { className: "h-5 w-5 text-emerald-600" })),
+                        React.createElement("div", null,
+                            React.createElement("h4", { className: "font-bold text-sm text-slate-900" }, analysisAdvisor.title),
+                            React.createElement("p", { className: "text-xs text-slate-600 mt-1 leading-relaxed" }, analysisAdvisor.text)))))),
+            activeTab === 'bohBreakdown' && (React.createElement("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-8 items-start animate-fadeIn" },
+                React.createElement("div", { className: "lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6" },
+                    React.createElement("div", { className: "flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 border-b border-slate-100 gap-4" },
+                        React.createElement("div", { className: "flex items-center gap-2" },
+                            React.createElement(ChefHat, { className: "h-5 w-5 text-indigo-500" }),
+                            React.createElement("div", null,
+                                React.createElement("h3", { className: "font-bold text-slate-800 text-base" }, "BOH Sizing Breakdown"),
+                                React.createElement("p", { className: "text-xs text-slate-400" }, "Uses total committed BOH: base BOH + add-on factor + events support."),
+                                React.createElement("p", { className: "text-[11px] text-indigo-600 font-mono mt-1" }, "Basis: ", bohBreakdownTotals.committedBohSqm, " m² / ", bohBreakdownTotals.committedBohSqft.toLocaleString(), " sq ft"))),
+                        React.createElement("div", { className: "flex items-center gap-2" },
+                            React.createElement("button", { onClick: resetToImageDefaults, className: "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-all border border-slate-200", title: "Restore default image_07683a.png ratios" },
+                                React.createElement(RotateCcw, { className: "h-3.5 w-3.5" }),
+                                "Reset Ratios"),
+                            React.createElement("button", { onClick: autoBalanceSplits, className: "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-md transition-all border border-indigo-100", title: "Scale percentages proportionally to sum exactly to 100%" },
+                                React.createElement(Shuffle, { className: "h-3.5 w-3.5" }),
+                                "Auto-Balance"))),
+                    React.createElement("div", { className: "p-4 bg-slate-50 border border-slate-200/60 rounded-xl space-y-4" },
+                        React.createElement("div", { className: "flex justify-between items-center" },
+                            React.createElement("span", { className: "text-sm font-semibold text-slate-800 flex items-center gap-2" },
+                                React.createElement(Grid, { className: "h-4 w-4 text-indigo-500" }),
+                                "Kitchen vs Servery Split"),
+                            React.createElement("div", { className: "flex items-center gap-1 font-mono text-xs" },
+                                React.createElement("span", { className: "px-2 py-0.5 bg-indigo-50 border border-indigo-100 text-indigo-700 rounded font-bold" },
+                                    "Kitchen ",
+                                    bohBreakdownTotals.kitchenPercent,
+                                    "%"),
+                                React.createElement("span", { className: "px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-600 rounded font-bold" },
+                                    "Servery ",
+                                    bohBreakdownTotals.serveryPercent,
+                                    "%"))),
+                        React.createElement("div", { className: "space-y-2" },
+                            React.createElement("input", { type: "range", min: "10", max: "90", step: "5", value: bohAsKitchenPercent, onChange: (e) => setBohAsKitchenPercent(Number(e.target.value)), className: "w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" }),
+                            React.createElement("div", { className: "flex justify-between text-[11px] text-slate-400 font-mono" },
+                                React.createElement("span", null, "10% Kitchen (Pure Servery Stall)"),
+                                React.createElement("span", null, "50% Equal Split"),
+                                React.createElement("span", null, "90% Kitchen (Production Commissary)"))),
+                        React.createElement("div", { className: "grid grid-cols-2 gap-3 pt-2 text-center text-xs" },
+                            React.createElement("div", { className: "p-2.5 bg-white border border-slate-200/80 rounded-lg" },
+                                React.createElement("span", { className: "text-[10px] font-bold text-indigo-600 uppercase font-mono block" }, "Kitchen Area"),
+                                React.createElement("span", { className: "text-base font-extrabold text-slate-900 block font-mono mt-1" },
+                                    bohBreakdownTotals.kitchenTotalSqm.toFixed(2),
+                                    " m\u00B2"),
+                                React.createElement("span", { className: "text-[10px] text-slate-400" },
+                                    "(",
+                                    bohBreakdownTotals.kitchenTotalSqft.toFixed(0),
+                                    " sqft)")),
+                            React.createElement("div", { className: "p-2.5 bg-white border border-slate-200/80 rounded-lg" },
+                                React.createElement("span", { className: "text-[10px] font-bold text-slate-500 uppercase font-mono block" }, "Servery Area"),
+                                React.createElement("span", { className: "text-base font-extrabold text-slate-900 block font-mono mt-1" },
+                                    bohBreakdownTotals.serveryTotalSqm.toFixed(2),
+                                    " m\u00B2"),
+                                React.createElement("span", { className: "text-[10px] text-slate-400" },
+                                    "(",
+                                    bohBreakdownTotals.serveryTotalSqft.toFixed(0),
+                                    " sqft)")))),
+                    React.createElement("div", { className: "flex items-center justify-between p-3 rounded-lg border text-xs" },
+                        React.createElement("span", { className: "font-semibold text-slate-700" }, "Sub-Zone Allocations Sum Checker:"),
+                        React.createElement("div", { className: "flex items-center gap-1.5" },
+                            React.createElement("span", { className: `px-2.5 py-0.5 rounded-full font-mono font-bold ${bohBreakdownTotals.totalKitchenPercentage === 100
+                                    ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                                    : 'bg-amber-50 border border-amber-200 text-amber-700 animate-pulse'}` },
+                                bohBreakdownTotals.totalKitchenPercentage,
+                                "%"),
+                            bohBreakdownTotals.totalKitchenPercentage === 100 ? (React.createElement("span", { className: "text-emerald-600 flex items-center gap-1 font-semibold" },
+                                React.createElement(CheckCircle, { className: "h-4 w-4" }),
+                                " Perfect Fit")) : (React.createElement("span", { className: "text-amber-600 font-semibold flex items-center gap-1" },
+                                React.createElement(AlertTriangle, { className: "h-4 w-4" }),
+                                " Adjustment Needed")))),
+                    React.createElement("div", { className: "space-y-4" },
+                        React.createElement("h4", { className: "text-xs font-bold uppercase tracking-wider text-slate-400 font-mono" }, "Kitchen Space Allocation Breakdown"),
+                        React.createElement("div", { className: "space-y-3.5 divide-y divide-slate-100 max-h-[500px] overflow-y-auto pr-1" }, Object.keys(DEFAULT_KITCHEN_SPLITS).map((key) => {
+                            const zone = DEFAULT_KITCHEN_SPLITS[key];
+                            const activePct = kitchenSplits[key] || 0;
+                            const calculatedSubSqm = (bohBreakdownTotals.kitchenTotalSqm * (activePct / 100)).toFixed(2);
+                            const calculatedSubSqft = (bohBreakdownTotals.kitchenTotalSqft * (activePct / 100)).toFixed(0);
+                            return (React.createElement("div", { key: key, className: "pt-3.5 first:pt-0 flex flex-col gap-2" },
+                                React.createElement("div", { className: "flex justify-between items-center" },
+                                    React.createElement("div", { className: "flex items-center gap-2" },
+                                        React.createElement("span", { className: "text-xs px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-600 rounded-md font-mono select-none" }, zone.category),
+                                        React.createElement("span", { className: "text-sm font-semibold text-slate-800" }, zone.name)),
+                                    React.createElement("div", { className: "flex items-center gap-2" },
+                                        React.createElement("span", { className: "text-xs text-slate-400 font-mono" },
+                                            "(",
+                                            calculatedSubSqm,
+                                            " m\u00B2 / ",
+                                            calculatedSubSqft,
+                                            " sqft)"),
+                                        React.createElement("div", { className: "flex items-center gap-0.5 bg-slate-50 focus-within:ring-2 focus-within:ring-indigo-500/30 border border-slate-200 rounded-md px-1.5 py-0.5 transition-all" },
+                                            React.createElement("input", { type: "number", value: kitchenSplits[key], onChange: (e) => handleSplitChange(key, e.target.value), className: "w-8 bg-transparent text-right font-mono font-bold text-slate-900 focus:outline-none text-xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" }),
+                                            React.createElement("span", { className: "text-[10px] font-bold text-slate-400 font-mono" }, "%")))),
+                                React.createElement("div", { className: "flex items-center gap-3" },
+                                    React.createElement("input", { type: "range", min: "0", max: "50", step: "1", value: activePct, onChange: (e) => handleSplitChange(key, e.target.value), className: "flex-1 h-1 bg-slate-100 rounded accent-indigo-500 cursor-pointer" }),
+                                    React.createElement("span", { className: "text-[10px] font-mono font-bold text-indigo-500 w-6 text-right" },
+                                        activePct,
+                                        "%"))));
+                        })))),
+                React.createElement("div", { className: "lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4" },
+                    React.createElement("div", { className: "flex justify-between items-center pb-2 border-b border-slate-100" },
+                        React.createElement("h3", { className: "font-bold text-slate-800 text-sm flex items-center gap-2" },
+                            React.createElement(Maximize2, { className: "h-4.5 w-4.5 text-indigo-500" }),
+                            "BOH Functional Layout Map"),
+                        React.createElement("span", { className: "text-[10px] font-mono text-slate-400" }, "Scale Dynamic to Splits")),
+                    React.createElement("p", { className: "text-xs text-slate-500 leading-relaxed" }, "The layout map below renders estimated floor space divisions proportionally based on your customized splits."),
+                    React.createElement("div", { className: "border border-slate-200 rounded-2xl p-3 bg-slate-50/50 space-y-3" },
+                        React.createElement("div", { className: "space-y-1.5" },
+                            React.createElement("span", { className: "text-[10px] font-bold uppercase text-slate-400 tracking-wider font-mono" }, "BOH Core Split Bar"),
+                            React.createElement("div", { className: "w-full h-8 rounded-lg overflow-hidden border border-slate-300 flex" },
+                                React.createElement("div", { className: "bg-indigo-600 hover:bg-indigo-700 transition-colors flex items-center justify-center text-[10px] font-bold text-white font-mono", style: { width: `${bohBreakdownTotals.kitchenPercent}%` } },
+                                    "KITCHEN (",
+                                    bohBreakdownTotals.kitchenPercent,
+                                    "%)"),
+                                React.createElement("div", { className: "bg-sky-500 hover:bg-sky-600 transition-colors flex items-center justify-center text-[10px] font-bold text-white font-mono", style: { width: `${bohBreakdownTotals.serveryPercent}%` } },
+                                    "SERVERY (",
+                                    bohBreakdownTotals.serveryPercent,
+                                    "%)"))),
+                        React.createElement("div", { className: "space-y-1.5 pt-2" },
+                            React.createElement("span", { className: "text-[10px] font-bold uppercase text-slate-400 tracking-wider font-mono" }, "Kitchen Core Space Distribution Blocks"),
+                            React.createElement("div", { className: "grid grid-cols-2 gap-2 min-h-[300px]" }, Object.keys(bohBreakdownTotals.subZones).map((key) => {
+                                const zone = bohBreakdownTotals.subZones[key];
+                                if (zone.pct === 0)
+                                    return null;
+                                return (React.createElement("div", { key: key, className: `p-2.5 rounded-xl border flex flex-col justify-between hover:scale-[1.02] transition-transform ${zone.color}` },
+                                    React.createElement("div", { className: "flex justify-between items-start gap-1" },
+                                        React.createElement("span", { className: "text-[10px] font-extrabold tracking-tight truncate max-w-[100px] leading-tight block" }, zone.name),
+                                        React.createElement("span", { className: "text-[9px] font-mono font-bold bg-white/70 px-1 py-0.2 rounded border border-black/5" },
+                                            zone.pct,
+                                            "%")),
+                                    React.createElement("div", { className: "mt-2 text-right" },
+                                        React.createElement("span", { className: "text-xs font-bold font-mono block leading-none" },
+                                            zone.sqm.toFixed(2),
+                                            " m\u00B2"),
+                                        React.createElement("span", { className: "text-[9px] font-mono text-black/40" },
+                                            "(",
+                                            zone.sqft.toFixed(0),
+                                            " sqft)"))));
+                            })))),
+                    React.createElement("div", { className: "text-[10px] text-slate-400 font-mono bg-slate-50 p-2.5 rounded-lg border border-slate-100 flex items-start gap-2" },
+                        React.createElement(Info, { className: "h-4 w-4 text-indigo-500 flex-shrink-0" }),
+                        React.createElement("span", null, "To adapt this layout model to precise kitchen shapes, contact local structural engineers to survey localized service pipelines, load-bearing pillars, and exhaust vents."))))),
+            activeTab === 'spreadsheet' && (React.createElement("div", { className: "bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden animate-fadeIn" },
+                React.createElement("div", { className: "p-6 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4" },
+                    React.createElement("div", null,
+                        React.createElement("h3", { className: "font-bold text-slate-800 text-lg flex items-center gap-2" },
+                            React.createElement(FileText, { className: "h-5 w-5 text-indigo-500" }),
+                            "Calculated Property Asset Ledger"),
+                        React.createElement("p", { className: "text-xs text-slate-500 mt-1" }, "Cross-referenced space dimensions mapped against original structural formulas.")),
+                    React.createElement("div", { className: "flex gap-2" },
+                        React.createElement("button", { onClick: handleCopyToClipboard, className: "flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-md transition-all shadow-sm" },
+                            React.createElement(Copy, { className: "h-3.5 w-3.5" }),
+                            copied ? 'Copied Ledger!' : 'Copy Raw Data'))),
+                React.createElement("div", { className: "overflow-x-auto" },
+                    React.createElement("table", { className: "w-full text-left border-collapse" },
+                        React.createElement("thead", null,
+                            React.createElement("tr", { className: "border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 font-mono" },
+                                React.createElement("th", { className: "py-4 px-6" }, "Metric Item Description"),
+                                React.createElement("th", { className: "py-4 px-6 text-right" }, "Value (Imperial)"),
+                                React.createElement("th", { className: "py-4 px-6 text-right" }, "Value (Metric)"),
+                                React.createElement("th", { className: "py-4 px-6" }, "Contextual Formula Reference"))),
+                        React.createElement("tbody", { className: "divide-y divide-slate-100 text-sm text-slate-600 font-sans" },
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors" },
+                                React.createElement("td", { className: "py-4 px-6 font-medium text-slate-800" }, "Seated Head Count (SHC)"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-700" }, shc),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-400" }, "N/A"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-400 font-mono" }, "Input Target Capacity")),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors" },
+                                React.createElement("td", { className: "py-4 px-6 font-medium text-slate-800" }, "Cafe Seating Ratio Divisor"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-emerald-600 font-semibold" }, shcDivisor),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-400" }, "N/A"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-400 font-mono" }, "User Configured turnover multiplier")),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors bg-indigo-50/20" },
+                                React.createElement("td", { className: "py-4 px-6 font-semibold text-indigo-900" }, "Determined Dining Seats"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono font-bold text-indigo-700" },
+                                    calculatedValues.seats,
+                                    " Seats"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-400" }, "N/A"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-500 font-mono" }, "SHC / Seat Divisor")),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors" },
+                                React.createElement("td", { className: "py-4 px-6 font-medium text-slate-800" }, "Food Space Area Density Indicator"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-amber-700 font-semibold" },
+                                    sqftPerSeat,
+                                    " Sqft/seat"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-400" }, "N/A"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-400 font-mono" }, "Target square footage per dining footprint")),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors bg-indigo-50/30" },
+                                React.createElement("td", { className: "py-4 px-6 font-bold text-slate-800" }, "Total Food Space Area"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono font-bold text-slate-700" },
+                                    calculatedValues.totalFoodSpaceSqft.toLocaleString(),
+                                    " Sqft"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono font-bold text-indigo-700 bg-indigo-50/40" },
+                                    calculatedValues.totalFoodSpaceSqm,
+                                    " m\u00B2"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-500 font-mono" },
+                                    "(Seats * Density) & m\u00B2 = Sqft / ",
+                                    SQFT_TO_SQM)),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors" },
+                                React.createElement("td", { className: "py-4 px-6 font-medium text-slate-700" },
+                                    "Front of House (FOH) - ",
+                                    calculatedValues.fohPercent,
+                                    "%"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-500" },
+                                    calculatedValues.fohSqft.toLocaleString(),
+                                    " Sqft"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-cyan-600 font-semibold" },
+                                    calculatedValues.fohSqm,
+                                    " m\u00B2"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-400 font-mono" },
+                                    calculatedValues.fohPercent,
+                                    "% of Total Space")),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors" },
+                                React.createElement("td", { className: "py-4 px-6 font-medium text-slate-700" },
+                                    "Back of House (BOH) - ",
+                                    calculatedValues.bohPercent,
+                                    "%"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-500" },
+                                    calculatedValues.bohSqft.toLocaleString(),
+                                    " Sqft"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-indigo-600 font-semibold" },
+                                    calculatedValues.bohSqm,
+                                    " m\u00B2"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-400 font-mono" },
+                                    calculatedValues.bohPercent,
+                                    "% of Total Space")),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors" },
+                                React.createElement("td", { className: "py-4 px-6 font-medium text-slate-700" }, "Events Max Pax Capacity"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-700" }, shc),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-400" }, "N/A"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-400 font-mono" }, enableEvents ? 'Active event occupancy target' : 'Module Disabled (value 0)')),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors" },
+                                React.createElement("td", { className: "py-4 px-6 font-medium text-slate-700" }, "Food Support for Events"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-600" },
+                                    foodSupport,
+                                    " Sqft/pax"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-400" }, "N/A"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-400 font-mono" }, "Target banquet kitchen auxiliary footprint")),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors" },
+                                React.createElement("td", { className: "py-4 px-6 font-medium text-slate-700" }, "Total Events Food Space"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-500" },
+                                    calculatedValues.totalEventsFoodSpaceSqft.toLocaleString(),
+                                    " Sqft"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-amber-700 font-bold" },
+                                    calculatedValues.totalEventsFoodSpaceSqm,
+                                    " m\u00B2"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-400 font-mono" }, "Events Pax * Food Support Multiplier")),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors" },
+                                React.createElement("td", { className: "py-4 px-6 font-medium text-slate-700" }, "Additional BOH Area Allowance"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-500" }, calculatedValues.additionalBohSqft.toLocaleString(), " Sqft"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-indigo-700 font-bold" }, calculatedValues.additionalBohSqm, " m²"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-400 font-mono" }, enableAdditionalBoh ? `${calculatedValues.additionalBohPercent}% of BOH area` : "Module disabled / value 0")),
+                            React.createElement("tr", { className: "hover:bg-slate-50/50 transition-colors bg-slate-50" },
+                                React.createElement("td", { className: "py-4 px-6 font-bold text-slate-800" }, "Total BOH + Additional BOH + Events Support"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-slate-500" },
+                                    calculatedValues.totalBohPlusEventsSqft.toLocaleString(),
+                                    " Sqft"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-indigo-600 font-bold text-base" },
+                                    calculatedValues.totalBohPlusEventsSqm,
+                                    " m\u00B2"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-slate-500 font-mono" }, "BOH area + Event food space (Total Backline Support)")),
+                            React.createElement("tr", { className: "bg-emerald-50 font-bold text-slate-950" },
+                                React.createElement("td", { className: "py-4 px-6 text-emerald-800" }, "Total Food Space + Events Support"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-emerald-700 text-base" },
+                                    calculatedValues.totalFoodSpacePlusEventsSqft.toLocaleString(),
+                                    " Sqft"),
+                                React.createElement("td", { className: "py-4 px-6 text-right font-mono text-emerald-800 text-lg" },
+                                    calculatedValues.totalFoodSpacePlusEventsSqm,
+                                    " m\u00B2"),
+                                React.createElement("td", { className: "py-4 px-6 text-xs text-emerald-800/80 font-mono" }, "Grand Net Space allocation sum"))))),
+                React.createElement("div", { className: "p-4 bg-slate-50 border-t border-slate-100 text-xs text-slate-400 text-center" }, "* Calculations round up final results to whole units matching high-precision standard commercial space spreadsheets."))),
+            activeTab === 'report' && (React.createElement("div", { className: "bg-white text-slate-950 p-8 sm:p-12 rounded-3xl shadow-xl max-w-4xl mx-auto w-full border border-slate-200/80 animate-fadeIn relative overflow-hidden" },
+                React.createElement("div", { className: "absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-500" }),
+                React.createElement("div", { className: "absolute top-8 right-8 flex gap-2 no-print" },
+                    React.createElement("button", { onClick: () => window.print(), className: "flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-all shadow-md shadow-indigo-100" },
+                        React.createElement(Printer, { className: "h-4 w-4" }),
+                        "Print/Save PDF"),
+                    React.createElement("button", { onClick: handleCopyToClipboard, className: "flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition-all border border-slate-200" },
+                        React.createElement(Copy, { className: "h-4 w-4" }),
+                        copied ? 'Copied Brief!' : 'Copy Plain text')),
+                React.createElement("div", { className: "flex flex-col sm:flex-row justify-between items-start gap-4 pb-8 border-b border-slate-200" },
+                    React.createElement("div", { className: "space-y-2" },
+                        React.createElement("div", { className: "flex items-center gap-2" },
+                            React.createElement("span", { className: "p-1 bg-indigo-100 text-indigo-700 rounded" },
+                                React.createElement(Compass, { className: "h-5 w-5" })),
+                            React.createElement("span", { className: "text-xs font-bold uppercase tracking-widest text-indigo-600 font-mono" }, "Real Estate & Foodservice Advisory")),
+                        React.createElement("h2", { className: "text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900" }, "FOOD SPACE DESIGN"),
+                        React.createElement("p", { className: "text-xs text-slate-500 font-mono" },
+                            "PROPOSAL REFERENCE ID: ",
+                            React.createElement("span", { className: "text-slate-800 font-bold" },
+                                "FSQ-P-",
+                                Math.floor(100000 + Math.random() * 900000)))),
+                    React.createElement("div", { className: "sm:text-right flex sm:flex-col items-center sm:items-end gap-2 justify-between w-full sm:w-auto" },
+                        React.createElement("span", { className: "inline-block px-3 py-1 bg-emerald-50 text-emerald-800 font-bold text-xs rounded-full border border-emerald-100 uppercase tracking-widest" }, "Validated Layout"),
+                        React.createElement("p", { className: "text-xs text-slate-400 font-mono" }, new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })))),
+                React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 my-8" },
+                    React.createElement("div", { className: "p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl flex flex-col justify-between hover:bg-indigo-50/80 transition-colors" },
+                        React.createElement("div", null,
+                            React.createElement("span", { className: "text-[9px] uppercase tracking-wider font-bold text-indigo-600 font-mono block" }, "Occupancy (SHC)"),
+                            React.createElement("span", { className: "text-[10px] text-slate-400 block mt-0.5" }, "Total Target Capacity")),
+                        React.createElement("div", { className: "mt-3" },
+                            React.createElement("span", { className: "text-lg font-extrabold text-indigo-900 font-mono block leading-none" }, shc),
+                            React.createElement("span", { className: "text-[9px] font-semibold text-indigo-500 font-sans mt-0.5 inline-block" }, "pax limit"))),
+                    React.createElement("div", { className: "p-3 bg-amber-50/50 border border-amber-100 rounded-xl flex flex-col justify-between hover:bg-amber-50/80 transition-colors" },
+                        React.createElement("div", null,
+                            React.createElement("span", { className: "text-[9px] uppercase tracking-wider font-bold text-amber-700 font-mono block" }, "Turnover Ratio"),
+                            React.createElement("span", { className: "text-[10px] text-slate-400 block mt-0.5" }, "Seat Divisor index")),
+                        React.createElement("div", { className: "mt-3" },
+                            React.createElement("span", { className: "text-lg font-extrabold text-amber-800 font-mono block leading-none" },
+                                "\u00F7",
+                                shcDivisor),
+                            React.createElement("span", { className: "text-[9px] font-semibold text-amber-600 font-sans mt-0.5 inline-block" }, "turns per day"))),
+                    React.createElement("div", { className: "p-3 bg-purple-50/50 border border-purple-100 rounded-xl flex flex-col justify-between hover:bg-purple-50/80 transition-colors" },
+                        React.createElement("div", null,
+                            React.createElement("span", { className: "text-[9px] uppercase tracking-wider font-bold text-purple-700 font-mono block" }, "Cafe Seats"),
+                            React.createElement("span", { className: "text-[10px] text-slate-400 block mt-0.5" }, "Physical Dining Chairs")),
+                        React.createElement("div", { className: "mt-3" },
+                            React.createElement("span", { className: "text-lg font-extrabold text-purple-950 font-mono block leading-none" }, calculatedValues.seats),
+                            React.createElement("span", { className: "text-[9px] font-semibold text-purple-600 font-sans mt-0.5 inline-block" }, "active seats"))),
+                    React.createElement("div", { className: "p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl flex flex-col justify-between hover:bg-emerald-50/90 transition-colors" },
+                        React.createElement("div", null,
+                            React.createElement("span", { className: "text-[9px] uppercase tracking-wider font-bold text-emerald-800 font-mono block" }, "Total Food Area"),
+                            React.createElement("span", { className: "text-[10px] text-slate-400 block mt-0.5" }, "Core Floor Area")),
+                        React.createElement("div", { className: "mt-3" },
+                            React.createElement("span", { className: "text-lg font-extrabold text-emerald-800 font-mono block leading-none" },
+                                calculatedValues.totalFoodSpaceSqm,
+                                " m\u00B2"),
+                            React.createElement("span", { className: "text-[9px] font-semibold text-emerald-700 font-mono mt-0.5 inline-block" },
+                                "(",
+                                calculatedValues.totalFoodSpaceSqft.toLocaleString(),
+                                " sqft)"))),
+                    React.createElement("div", { className: "p-3 bg-cyan-50/50 border border-cyan-100 rounded-xl flex flex-col justify-between hover:bg-cyan-50/80 transition-colors" },
+                        React.createElement("div", null,
+                            React.createElement("span", { className: "text-[9px] uppercase tracking-wider font-bold text-cyan-700 font-mono block" },
+                                "FOH Split (",
+                                calculatedValues.fohPercent,
+                                "%)"),
+                            React.createElement("span", { className: "text-[10px] text-slate-400 block mt-0.5" }, "Dining Room footprint")),
+                        React.createElement("div", { className: "mt-3" },
+                            React.createElement("span", { className: "text-lg font-extrabold text-cyan-900 font-mono block leading-none" },
+                                calculatedValues.fohSqm,
+                                " m\u00B2"),
+                            React.createElement("span", { className: "text-[9px] font-semibold text-cyan-600 font-mono mt-0.5 inline-block" },
+                                "(",
+                                calculatedValues.fohSqft.toLocaleString(),
+                                " sqft)"))),
+                    React.createElement("div", { className: "p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl flex flex-col justify-between hover:bg-indigo-50/80 transition-colors" },
+                        React.createElement("div", null,
+                            React.createElement("span", { className: "text-[9px] uppercase tracking-wider font-bold text-indigo-700 font-mono block" },
+                                "BOH Split (",
+                                calculatedValues.bohPercent,
+                                "%)"),
+                            React.createElement("span", { className: "text-[10px] text-slate-400 block mt-0.5" }, "Kitchen production Core")),
+                        React.createElement("div", { className: "mt-3" },
+                            React.createElement("span", { className: "text-lg font-extrabold text-indigo-950 font-mono block leading-none" },
+                                calculatedValues.bohSqm,
+                                " m\u00B2"),
+                            React.createElement("span", { className: "text-[9px] font-semibold text-indigo-600 font-mono mt-0.5 inline-block" },
+                                "(",
+                                calculatedValues.bohSqft.toLocaleString(),
+                                " sqft)")))),
+                React.createElement("div", { className: "text-xs leading-relaxed text-slate-600 mb-8 p-4 bg-slate-50 border-l-4 border-indigo-500 rounded-r-xl" },
+                    React.createElement("strong", { className: "text-slate-800 font-semibold text-xs block mb-1" }, "Executive Summary Statement:"),
+                    "This prospectus presents the calculated theoretical areas configured for a catering asset operating under ",
+                    React.createElement("strong", { className: "text-indigo-600" }, activePreset),
+                    " parameters. Core space projections calculate density and seat-turns based on an active Seated Head Count target of ",
+                    React.createElement("strong", { className: "text-slate-900" },
+                        shc,
+                        " pax"),
+                    ". Please note that these spatial values reflect theoretical modeling estimates and remain strictly subject to actual physical site conditions, architectural layout constraints, on-site structural surveys, and final local building authority validations."),
+                React.createElement("div", { className: "mb-8 border border-slate-200 rounded-2xl p-4 bg-slate-50/50 relative" },
+                    React.createElement("span", { className: "absolute top-2 right-4 text-[9px] font-bold text-slate-400 uppercase font-mono" }, "Allocation Ratio Map"),
+                    React.createElement("h4", { className: "text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5" },
+                        React.createElement(Layers, { className: "h-4 w-4 text-indigo-500" }),
+                        "Structural Division Overview"),
+                    React.createElement("div", { className: "w-full flex h-6 rounded-lg overflow-hidden border border-slate-300" },
+                        React.createElement("div", { className: "bg-indigo-600 flex items-center justify-center text-[10px] font-bold text-white font-mono", style: { width: `${calculatedValues.bohPercent}%` } },
+                            "BOH ",
+                            calculatedValues.bohPercent,
+                            "%"),
+                        React.createElement("div", { className: "bg-cyan-500 flex items-center justify-center text-[10px] font-bold text-white font-mono", style: { width: `${calculatedValues.fohPercent}%` } },
+                            "FOH ",
+                            calculatedValues.fohPercent,
+                            "%")),
+                    React.createElement("div", { className: "flex justify-between items-center mt-3 text-[11px] font-mono text-slate-500 px-1" },
+                        React.createElement("span", { className: "flex items-center gap-1" },
+                            React.createElement("span", { className: "w-2.5 h-2.5 rounded-sm bg-indigo-600 inline-block" }),
+                            " Kitchen Core: ",
+                            calculatedValues.bohSqm,
+                            " m\u00B2"),
+                        React.createElement("span", { className: "flex items-center gap-1" },
+                            React.createElement("span", { className: "w-2.5 h-2.5 rounded-sm bg-cyan-500 inline-block" }),
+                            " Dining Layout: ",
+                            calculatedValues.fohSqm,
+                            " m\u00B2"))),
+                React.createElement("div", { className: "space-y-6" },
+                    React.createElement("div", null,
+                        React.createElement("h4", { className: "text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 font-mono" }, "1.0 Primary Dining Area & Operations Split"),
+                        React.createElement("div", { className: "overflow-x-auto border border-slate-200 rounded-xl" },
+                            React.createElement("table", { className: "w-full text-left text-xs border-collapse" },
+                                React.createElement("thead", null,
+                                    React.createElement("tr", { className: "bg-slate-50 border-b border-slate-200 text-slate-500 font-mono uppercase text-[10px]" },
+                                        React.createElement("th", { className: "py-2.5 px-4" }, "Line Item Description"),
+                                        React.createElement("th", { className: "py-2.5 px-4 text-right" }, "Metric (m\u00B2)"),
+                                        React.createElement("th", { className: "py-2.5 px-4 text-right" }, "Imperial (Sqft)"),
+                                        React.createElement("th", { className: "py-2.5 px-4 text-right" }, "Ratio (%)"))),
+                                React.createElement("tbody", { className: "divide-y divide-slate-100 text-slate-700" },
+                                    React.createElement("tr", null,
+                                        React.createElement("td", { className: "py-3 px-4 font-medium text-slate-900" }, "Front of House (Customer Flow & Seating Layout)"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono font-bold text-slate-900" },
+                                            calculatedValues.fohSqm,
+                                            " m\u00B2"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-slate-500" },
+                                            calculatedValues.fohSqft.toLocaleString(),
+                                            " sq ft"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-cyan-600 font-bold" },
+                                            calculatedValues.fohPercent,
+                                            "%")),
+                                    React.createElement("tr", null,
+                                        React.createElement("td", { className: "py-3 px-4 font-medium text-slate-900" }, "Back of House (Main Kitchen & Cold Storage Line)"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono font-bold text-slate-900" },
+                                            calculatedValues.bohSqm,
+                                            " m\u00B2"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-slate-500" },
+                                            calculatedValues.bohSqft.toLocaleString(),
+                                            " sq ft"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-indigo-600 font-bold" },
+                                            calculatedValues.bohPercent,
+                                            "%")),
+                                    React.createElement("tr", null,
+                                        React.createElement("td", { className: "py-3 px-4 font-medium text-slate-900" }, "Additional BOH Area Allowance"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono font-bold text-slate-900" }, calculatedValues.additionalBohSqm, " m²"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-slate-500" }, calculatedValues.additionalBohSqft.toLocaleString(), " sq ft"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-indigo-600 font-bold" }, enableAdditionalBoh ? `+${calculatedValues.additionalBohPercent}% BOH` : "Disabled")),
+                                    React.createElement("tr", { className: "bg-indigo-50/40 font-semibold" },
+                                        React.createElement("td", { className: "py-3 px-4 text-indigo-900" }, "Subtotal Dining Property Footprint"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-indigo-900" },
+                                            calculatedValues.totalFoodSpaceSqm,
+                                            " m\u00B2"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-indigo-700" },
+                                            calculatedValues.totalFoodSpaceSqft.toLocaleString(),
+                                            " sq ft"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-indigo-900" }, "100%")))))),
+                    React.createElement("div", null,
+                        React.createElement("h4", { className: "text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 font-mono" }, "2.0 Auxiliary Hospitality Support"),
+                        React.createElement("div", { className: "overflow-x-auto border border-slate-200 rounded-xl" },
+                            React.createElement("table", { className: "w-full text-left text-xs border-collapse" },
+                                React.createElement("thead", null,
+                                    React.createElement("tr", { className: "bg-slate-50 border-b border-slate-200 text-slate-500 font-mono uppercase text-[10px]" },
+                                        React.createElement("th", { className: "py-2.5 px-4" }, "Support Category"),
+                                        React.createElement("th", { className: "py-2.5 px-4 text-right" }, "Event Capacity (Pax)"),
+                                        React.createElement("th", { className: "py-2.5 px-4 text-right" }, "Metric (m\u00B2)"),
+                                        React.createElement("th", { className: "py-2.5 px-4 text-right" }, "Imperial (Sqft)"))),
+                                React.createElement("tbody", { className: "divide-y divide-slate-100 text-slate-700" },
+                                    React.createElement("tr", null,
+                                        React.createElement("td", { className: "py-3 px-4 font-medium text-slate-900" }, "Events Banquet Kitchen & Satellite Prep"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-slate-800 font-bold" }, enableEvents ? `${eventsPax} pax` : '0 pax'),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-slate-900 font-bold" },
+                                            calculatedValues.totalEventsFoodSpaceSqm,
+                                            " m\u00B2"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-slate-500" },
+                                            calculatedValues.totalEventsFoodSpaceSqft.toLocaleString(),
+                                            " sq ft")),
+                                    React.createElement("tr", { className: "bg-slate-50 font-semibold" },
+                                        React.createElement("td", { className: "py-3 px-4 text-slate-900" }, "Total Operational Backline Support (BOH + Events)"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-slate-400" }, "N/A"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-indigo-600 text-sm font-bold" },
+                                            calculatedValues.totalBohPlusEventsSqm,
+                                            " m\u00B2"),
+                                        React.createElement("td", { className: "py-3 px-4 text-right font-mono text-indigo-500" },
+                                            calculatedValues.totalBohPlusEventsSqft.toLocaleString(),
+                                            " sq ft")))))),
+                    React.createElement("div", null,
+                        React.createElement("h4", { className: "text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 font-mono" }, "3.0 Back of House Kitchen Sizing Breakdown"),
+                        React.createElement("div", { className: "overflow-x-auto border border-slate-200 rounded-xl" },
+                            React.createElement("table", { className: "w-full text-left text-xs border-collapse" },
+                                React.createElement("thead", null,
+                                    React.createElement("tr", { className: "bg-slate-50 border-b border-slate-200 text-slate-500 font-mono uppercase text-[10px]" },
+                                        React.createElement("th", { className: "py-2.5 px-4" }, "Sub-Zone Name"),
+                                        React.createElement("th", { className: "py-2.5 px-4" }, "Functional Category"),
+                                        React.createElement("th", { className: "py-2.5 px-4 text-right" }, "Allocated Split (%)"),
+                                        React.createElement("th", { className: "py-2.5 px-4 text-right" }, "Sqm (m\u00B2)"),
+                                        React.createElement("th", { className: "py-2.5 px-4 text-right" }, "Sqft (sq ft)"))),
+                                React.createElement("tbody", { className: "divide-y divide-slate-100 text-slate-700" },
+                                    React.createElement("tr", { className: "bg-slate-50/50 font-semibold" },
+                                        React.createElement("td", { className: "py-2.5 px-4 text-indigo-700", colSpan: "2" }, "Commercial Food Prep Core (Kitchen Allocation)"),
+                                        React.createElement("td", { className: "py-2.5 px-4 text-right font-mono text-indigo-700" },
+                                            bohBreakdownTotals.kitchenPercent,
+                                            "%"),
+                                        React.createElement("td", { className: "py-2.5 px-4 text-right font-mono text-indigo-700" },
+                                            bohBreakdownTotals.kitchenTotalSqm.toFixed(2),
+                                            " m\u00B2"),
+                                        React.createElement("td", { className: "py-2.5 px-4 text-right font-mono text-indigo-600" },
+                                            bohBreakdownTotals.kitchenTotalSqft.toFixed(0),
+                                            " sq ft")),
+                                    Object.keys(bohBreakdownTotals.subZones).map((key) => {
+                                        const zone = bohBreakdownTotals.subZones[key];
+                                        if (zone.pct === 0)
+                                            return null;
+                                        return (React.createElement("tr", { key: key, className: "hover:bg-slate-50/20 text-slate-600" },
+                                            React.createElement("td", { className: "py-2 px-4 pl-8 font-medium text-slate-800" }, zone.name),
+                                            React.createElement("td", { className: "py-2 px-4 text-slate-400" }, zone.category),
+                                            React.createElement("td", { className: "py-2 px-4 text-right font-mono" },
+                                                zone.pct,
+                                                "%"),
+                                            React.createElement("td", { className: "py-2 px-4 text-right font-mono text-slate-800" },
+                                                zone.sqm.toFixed(2),
+                                                " m\u00B2"),
+                                            React.createElement("td", { className: "py-2 px-4 text-right font-mono text-slate-500" },
+                                                zone.sqft.toFixed(0),
+                                                " sq ft")));
+                                    }),
+                                    React.createElement("tr", { className: "bg-slate-50/50 font-semibold" },
+                                        React.createElement("td", { className: "py-2.5 px-4 text-slate-700", colSpan: "2" }, "Food Presentation, Counter & Servery Support"),
+                                        React.createElement("td", { className: "py-2.5 px-4 text-right font-mono text-slate-700" },
+                                            bohBreakdownTotals.serveryPercent,
+                                            "%"),
+                                        React.createElement("td", { className: "py-2.5 px-4 text-right font-mono text-slate-700" },
+                                            bohBreakdownTotals.serveryTotalSqm.toFixed(2),
+                                            " m\u00B2"),
+                                        React.createElement("td", { className: "py-2.5 px-4 text-right font-mono text-slate-500" },
+                                            bohBreakdownTotals.serveryTotalSqft.toFixed(0),
+                                            " sq ft")))))),
+                    React.createElement("div", { className: "bg-emerald-50 border border-emerald-300 rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4" },
+                        React.createElement("div", { className: "space-y-1" },
+                            React.createElement("span", { className: "text-[10px] font-bold text-emerald-800 uppercase tracking-widest font-mono block" }, "Grand Summary Asset Yield"),
+                            React.createElement("h4", { className: "text-sm font-extrabold text-slate-900" }, "Total Structural Net Foodspace Footprint"),
+                            React.createElement("p", { className: "text-xs text-slate-500" }, "Includes primary dining, central preps, cold service, and banquet supports.")),
+                        React.createElement("div", { className: "sm:text-right" },
+                            React.createElement("span", { className: "text-3xl font-extrabold text-emerald-800 font-mono block" },
+                                calculatedValues.totalFoodSpacePlusEventsSqm,
+                                " m\u00B2"),
+                            React.createElement("span", { className: "text-xs font-semibold text-emerald-700 font-mono" },
+                                "(",
+                                calculatedValues.totalFoodSpacePlusEventsSqft.toLocaleString(),
+                                " sq ft)")))),
+                React.createElement("div", { className: "flex flex-col sm:flex-row justify-between items-center gap-8 pt-12 border-t border-slate-200 text-xs text-slate-400 font-mono mt-12 relative" },
+                    React.createElement("div", { className: "flex items-center gap-3 bg-indigo-50/50 border border-indigo-100 p-3 rounded-2xl select-none" },
+                        React.createElement("span", { className: "p-2 bg-indigo-100 text-indigo-700 rounded-xl" },
+                            React.createElement(Award, { className: "h-6 w-6" })),
+                        React.createElement("div", null,
+                            React.createElement("span", { className: "text-[9px] uppercase tracking-wider font-bold text-indigo-700 font-sans block" }, "FoodSpace Approved Seal"),
+                            React.createElement("span", { className: "text-[10px] text-indigo-900 block mt-0.5" }, "Calculations Code Standard 3.0"),
+                            React.createElement("span", { className: "text-[9px] text-slate-400" }, "Singapore Building Standard v10.7"))),
+                    React.createElement("div", { className: "w-full sm:w-1/3 space-y-1" },
+                        React.createElement("p", { className: "border-b border-slate-300 pb-8" }),
+                        React.createElement("p", { className: "text-slate-500 text-[10px] text-center sm:text-left" }, "Authorized FoodSpace Space Planner Signature")),
+                    React.createElement("div", { className: "w-full sm:w-1/3 space-y-1" },
+                        React.createElement("p", { className: "border-b border-slate-300 pb-8" }),
+                        React.createElement("p", { className: "text-slate-500 text-[10px] text-center sm:text-left" }, "Authorized Property Lead Approval Seal")))))),
+        React.createElement("footer", { className: "bg-white border-t border-slate-200 py-6 mt-12 text-slate-500 text-xs relative z-10 print:hidden" },
+            React.createElement("div", { className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4" },
+                React.createElement("div", { className: "flex items-center gap-2" },
+                    React.createElement("span", { className: "p-1 bg-indigo-50 text-indigo-600 rounded" },
+                        React.createElement(Calculator, { className: "h-4 w-4" })),
+                    React.createElement("span", { className: "font-semibold text-slate-600" }, "FoodSpace IQ Engine"),
+                    React.createElement("span", { className: "text-slate-400" }, "|"),
+                    React.createElement("span", null, "Commercial Space Planning Calculator v3.0")),
+                React.createElement("div", { className: "flex gap-4" },
+                    React.createElement("span", { className: "hover:text-slate-600 cursor-help" }, "Singapore Planning Codes Standard v10.7"),
+                    React.createElement("span", { className: "text-slate-300" }, "\u2022"),
+                    React.createElement("span", { className: "hover:text-slate-600 cursor-pointer" }, "Export Protocol API"))))));
+}
+try { ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App)); } catch(e) { document.getElementById('root').innerHTML = '<div style="font-family:Arial;padding:24px;color:#991b1b"><h2>App error</h2><p>'+e.message+'</p></div>'; console.error(e); }
+
+</script>
+</body>
+</html>
